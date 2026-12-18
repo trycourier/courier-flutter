@@ -1,12 +1,13 @@
 import 'package:courier_flutter/courier_backend_urls.dart';
 import 'package:courier_flutter_sample/courier_environment.dart';
-import 'package:courier_flutter_sample/env.dart';
+import 'package:courier_flutter_sample/example_server.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthPreferences {
   static const _keyUserId = 'user_id';
   static const _keyTenantId = 'tenant_id';
-  static const _keyApiKey = 'api_key';
+  static const _keyTokenUrl = 'token_url';
+  static const _keyLegacyApiKey = 'api_key';
   static const _keyEnvironment = 'environment';
   static const _keyRestUrl = 'rest_url';
   static const _keyGraphqlUrl = 'graphql_url';
@@ -15,7 +16,10 @@ class AuthPreferences {
 
   final SharedPreferences _prefs;
 
-  AuthPreferences(this._prefs);
+  AuthPreferences(this._prefs) {
+    // Builds before the token server saved a Courier API key here. Drop it.
+    _prefs.remove(_keyLegacyApiKey);
+  }
 
   static Future<AuthPreferences> create() async {
     final prefs = await SharedPreferences.getInstance();
@@ -28,8 +32,8 @@ class AuthPreferences {
   String? get tenantId => _prefs.getString(_keyTenantId);
   set tenantId(String? value) => _setOrRemove(_keyTenantId, value);
 
-  String get apiKey => _prefs.getString(_keyApiKey) ?? Env.authKey;
-  set apiKey(String? value) => _setOrRemove(_keyApiKey, value);
+  String get tokenUrl => _prefs.getString(_keyTokenUrl) ?? ExampleServer.defaultTokenUrl;
+  set tokenUrl(String? value) => _setOrRemove(_keyTokenUrl, value);
 
   String? get environment => _prefs.getString(_keyEnvironment);
   set environment(String? value) => _setOrRemove(_keyEnvironment, value);

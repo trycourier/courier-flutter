@@ -59,7 +59,7 @@ class _AuthPageState extends State<AuthPage> {
         MapEntry('Environment', _selectedEnvironment.label),
         MapEntry('User ID', prefs.userId ?? ''),
         MapEntry('Tenant ID (Optional)', prefs.tenantId ?? ''),
-        MapEntry('API Key', prefs.apiKey),
+        MapEntry('Token URL', prefs.tokenUrl),
         MapEntry('REST URL', prefs.restUrl ?? defaults.rest),
         MapEntry('GraphQL URL', prefs.graphqlUrl ?? defaults.graphql),
         MapEntry('Inbox GraphQL URL', prefs.inboxGraphqlUrl ?? defaults.inboxGraphql),
@@ -89,17 +89,16 @@ class _AuthPageState extends State<AuthPage> {
   Future<void> _performSignIn() async {
     final userId = _options[1].value;
     final tenantId = _options[2].value.isEmpty ? null : _options[2].value;
-    final apiKey = _options[3].value;
+    final tokenUrl = _options[3].value;
 
     if (userId.isEmpty) {
       await Courier.shared.signOut();
       return;
     }
 
-    final jwt = await ExampleServer.generateJwt(
-      authKey: apiKey,
+    final jwt = await ExampleServer.fetchJwt(
+      tokenUrl: tokenUrl,
       userId: userId,
-      baseUrl: _options[4].value,
     );
 
     await Courier.shared.signIn(
@@ -223,7 +222,7 @@ class _AuthPageState extends State<AuthPage> {
         _prefs?.tenantId = value;
         break;
       case 3:
-        _prefs?.apiKey = value;
+        _prefs?.tokenUrl = value;
         break;
       case 4:
         _prefs?.restUrl = value;

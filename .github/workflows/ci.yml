@@ -55,11 +55,18 @@ jobs:
           env_src = (
               "import 'courier_environment.dart';\n\n"
               'class Env {\n'
-              '  static const authKey = "' + q('COURIER_AUTH_KEY') + '";\n'
               '  static const clientKey = "' + q('COURIER_CLIENT_KEY') + '";\n'
               '  static const brandId = "' + q('COURIER_BRAND_ID') + '";\n'
               '  static const preferenceTopicId = "' + q('COURIER_PREFERENCE_TOPIC_ID') + '";\n'
               '  static const localEnvironments = <CourierEnvironment>[];\n'
+              '}\n'
+          )
+
+          # test_env.dart: the API key the integration tests mint tokens with. The example app
+          # itself has no key; it signs in through a token server.
+          test_env_src = (
+              'class TestEnv {\n'
+              '  static const authKey = "' + q('COURIER_AUTH_KEY') + '";\n'
               '}\n'
           )
 
@@ -136,6 +143,7 @@ jobs:
           os.makedirs("example/lib", exist_ok=True)
           os.makedirs("example/android/app", exist_ok=True)
           open("example/lib/env.dart", "w").write(env_src)
+          open("example/integration_test/test_env.dart", "w").write(test_env_src)
           open("example/lib/firebase_options.dart", "w").write(firebase_src)
           open("example/android/app/google-services.json", "w").write(
               json.dumps(google_services, indent=2)
@@ -312,7 +320,6 @@ jobs:
           import 'courier_environment.dart';
 
           class Env {
-            static const authKey = "";
             static const clientKey = "";
             static const brandId = "";
             static const preferenceTopicId = "";
@@ -403,7 +410,6 @@ jobs:
           import 'courier_environment.dart';
 
           class Env {
-            static const authKey = "";
             static const clientKey = "";
             static const brandId = "";
             static const preferenceTopicId = "";
@@ -508,7 +514,6 @@ jobs:
           import 'courier_environment.dart';
 
           class Env {
-            static const authKey = "";
             static const clientKey = "";
             static const brandId = "";
             static const preferenceTopicId = "";

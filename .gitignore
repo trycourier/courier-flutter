@@ -32,6 +32,7 @@ coverage/
 
 # Env
 example/lib/env.dart
+example/integration_test/test_env.dart
 example/android/app/google-services.json
 example/ios/Runner/GoogleService-Info.plist
 example/lib/firebase_options.dart
