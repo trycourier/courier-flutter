@@ -80,6 +80,7 @@ class _MyAppState extends State<MyApp> {
       final jwt = await ExampleServer.fetchJwt(
         tokenUrl: prefs.tokenUrl,
         userId: currentUserId,
+        restUrl: apiUrls.rest,
       );
 
       await Courier.shared.signIn(

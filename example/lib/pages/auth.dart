@@ -99,6 +99,7 @@ class _AuthPageState extends State<AuthPage> {
     final jwt = await ExampleServer.fetchJwt(
       tokenUrl: tokenUrl,
       userId: userId,
+      restUrl: _options[4].value,
     );
 
     await Courier.shared.signIn(

@@ -16,13 +16,19 @@ class ExampleServer {
   static String get defaultTokenUrl =>
       Platform.isAndroid ? 'http://10.0.2.2:8080/token' : 'http://localhost:8080/token';
 
-  static Future<String> fetchJwt({required String tokenUrl, required String userId}) async {
+  /// [restUrl] is the REST URL the app signs in with. The token server refuses it when it mints
+  /// for a different environment, such as US tokens for an EU sign in.
+  static Future<String> fetchJwt({
+    required String tokenUrl,
+    required String userId,
+    required String restUrl,
+  }) async {
     final http.Response response;
     try {
       response = await http.post(
         Uri.parse(tokenUrl),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'user_id': userId}),
+        body: jsonEncode({'user_id': userId, 'rest_url': restUrl}),
       );
     } catch (error) {
       throw Exception('Couldn\'t reach the token server at $tokenUrl. Is scripts/dev_token_server.py running? $error');

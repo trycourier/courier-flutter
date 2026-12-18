@@ -19,7 +19,7 @@ The example never holds a Courier API key. It gets a JWT from a backend, the way
 COURIER_API_KEY=<your key> python3 scripts/dev_token_server.py
 ```
 
-Then set a user ID on the example's Auth page and save. The default token URL reaches the server from the iOS simulator (`localhost`) and the Android emulator (`10.0.2.2`). On a physical device, start the server with `HOST=0.0.0.0` and set the Token URL to your computer's address (on Android, also allow that host in `example/android/app/src/main/res/xml/network_security_config.xml`). The server mints a token for any user ID it's sent, so only run it on your own machine or a network you trust. For an EU workspace, also set `COURIER_API_URL=https://api.eu.courier.com`.
+Then set a user ID on the example's Auth page and save. The default token URL reaches the server from the iOS simulator (`localhost`) and the Android emulator (`10.0.2.2`). On a physical device, start the server with `HOST=0.0.0.0 ALLOWED_HOSTS=<your computer's address>` and set the Token URL to your computer's address (on Android, also allow that host in `example/android/app/src/main/res/xml/network_security_config.xml`). The server mints a token for any user ID it's sent, so only run it on your own machine or a network you trust. For an EU workspace (or any environment other than US production), also set `COURIER_API_URL` to the REST URL the app uses, such as `https://api.eu.courier.com`. The app sends its REST URL with each token request, and the server refuses a mismatch with a message saying so. The server only answers JSON requests addressed to localhost, 127.0.0.1, 10.0.2.2 or `ALLOWED_HOSTS`. `python3 scripts/dev_token_server_smoke.py` checks it against a mock, with no real key.
 
 ## Testing, Debugging & Release
 
