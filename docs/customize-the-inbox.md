@@ -13,6 +13,9 @@ The inbox ships with a default look and is fully themeable. [Add an inbox](https
 Theme the inbox with a light and a dark `CourierInboxTheme`, as in the code below.
 
 ```dart
+import 'package:courier_flutter/ui/inbox/courier_inbox.dart';
+import 'package:courier_flutter/ui/inbox/courier_inbox_theme.dart';
+
 CourierInbox(
   lightTheme: CourierInboxTheme(/* ... */),
   darkTheme: CourierInboxTheme(/* ... */),
@@ -29,6 +32,8 @@ Respond to interactions with your own callbacks instead of the SDK's default nav
 - **Action click** fires when a user taps a message's action button. Receives the tapped `action` alongside the `message` and `index`.
 
 ```dart
+import 'package:courier_flutter/ui/inbox/courier_inbox.dart';
+
 CourierInbox(
   onMessageClick: (message, index) => openInApp(message),
   onActionClick: (action, message, index) => handleAction(message, action),

@@ -49,6 +49,9 @@ The pattern above uses a subset of what each SDK exposes. Here is the full surfa
 On mobile, an inbox listener pushes the data to you and the actions take a `messageId`.
 
 ```dart
+import 'package:courier_flutter/courier_flutter.dart';
+import 'package:courier_flutter/models/inbox_feed.dart';
+
 // Subscribe for live data
 final listener = await Courier.shared.addInboxListener(
   onLoading: (isRefresh) { /* spinner */ },

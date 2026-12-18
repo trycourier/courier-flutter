@@ -253,6 +253,9 @@ await Courier.shared.signIn(
 Creating a `CourierClient` yourself? Its constructor takes the same option:
 
 ```dart
+import 'package:courier_flutter/client/courier_client.dart';
+import 'package:courier_flutter/courier_flutter.dart';
+
 final client = CourierClient(
   jwt: jwt,
   userId: userId,

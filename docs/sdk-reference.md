@@ -47,6 +47,7 @@ In `ios/Runner/AppDelegate.swift`, change `FlutterAppDelegate` to `CourierFlutte
 ```swift
 import Flutter
 import UIKit
+import courier_flutter
 
 @main
 @objc class AppDelegate: CourierFlutterDelegate, FlutterImplicitEngineDelegate {
@@ -139,6 +140,10 @@ With no `CourierInboxTheme`, the widget takes its styling from your app's Flutte
 Pass a theme to override those. Light and dark themes are separate.
 
 ```dart
+import 'package:courier_flutter/ui/inbox/courier_inbox.dart';
+import 'package:courier_flutter/ui/inbox/courier_inbox_theme.dart';
+import 'package:flutter/material.dart';
+
 final theme = CourierInboxTheme(
     loadingIndicatorColor: Color(0xFF9747FF),
     tabIndicatorColor: Color(0xFF9747FF),
@@ -168,7 +173,9 @@ Branding from [Courier Studio](https://app.courier.com/content/brands) also appl
 |---------|-----|---------|
 | Automatic token management | Yes | Yes |
 | Notification tracking | Yes | Yes |
-| Permission requests | Yes | No |
+| Permission requests | Yes | Yes |
+
+On Android 13 and later, `Courier.requestNotificationPermission()` shows the system prompt but returns `"unknown"` before the user answers. Call `Courier.getNotificationPermissionStatus()` afterward to read the result. Older Android versions grant notifications without a prompt.
 
 On iOS, add a [Notification Service Extension](https://www.courier.com/docs/sdk-libraries/ios#notification-service-extension) to track delivery while your app is closed. If Xcode then reports **Cycle inside Runner**, open the Runner target's **Build Phases** and drag **Embed Foundation Extensions** above **Thin Binary**.
 
@@ -189,6 +196,10 @@ On iOS, add a [Notification Service Extension](https://www.courier.com/docs/sdk-
 Light and dark themes are separate, and [Courier Studio branding](https://app.courier.com/content/brands) applies automatically when you supply a `brandId`.
 
 ```dart
+import 'package:courier_flutter/ui/preferences/courier_preferences.dart';
+import 'package:courier_flutter/ui/preferences/courier_preferences_theme.dart';
+import 'package:flutter/material.dart';
+
 final theme = CourierPreferencesTheme(
     brandId: "YOUR_BRAND_ID",
     sectionTitleStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
@@ -210,6 +221,9 @@ For advanced use cases, `CourierClient` is a low-level wrapper around the Courie
 ### Initialization
 
 ```dart
+import 'package:courier_flutter/client/courier_client.dart';
+import 'package:courier_flutter/courier_flutter.dart';
+
 final client = CourierClient(
   jwt:          "...",          // Optional. Required for most authenticated calls
   userId:       "your_user_id",
@@ -225,6 +239,8 @@ final options = client.options;
 ### Token management
 
 ```dart
+import 'package:courier_flutter/models/courier_device.dart';
+
 final device = CourierDevice(
   appId:        "APP_ID",
   adId:         "AD_ID",
@@ -269,6 +285,9 @@ await client.inbox.readAll();
 ### Preferences
 
 ```dart
+import 'package:courier_flutter/courier_preference_channel.dart';
+import 'package:courier_flutter/courier_preference_status.dart';
+
 final prefs = await client.preferences.getUserPreferences(
   paginationCursor: null,
 );
@@ -296,6 +315,8 @@ final brand = await client.brands.getBrand(brandId: "...");
 Pass any tracking URL found inside a push notification payload or inbox message:
 
 ```dart
+import 'package:courier_flutter/models/courier_tracking_event.dart';
+
 // Available events: clicked, delivered, opened, read, unread
 await client.tracking.postTrackingUrl(
   url: trackingUrl,

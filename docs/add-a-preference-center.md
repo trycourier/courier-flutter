@@ -23,6 +23,7 @@ On mobile, the SDK also needs native project setup before it renders: [iOS](http
 Then [authenticate the user](https://www.courier.com/docs/in-app/authenticate-users) and render the preferences component:
 
 ```dart
+import 'package:courier_flutter/courier_preference_channel.dart';
 import 'package:courier_flutter/ui/preferences/courier_preferences.dart';
 
 // Render the preferences widget (see the SDK reference for mode options)
@@ -37,6 +38,9 @@ The mobile components take a `mode` that sets how much control the user gets:
 - **Channels mode**: per-channel controls within each topic, so a user can keep a topic but receive it by email only.
 
 ```dart
+import 'package:courier_flutter/courier_preference_channel.dart';
+import 'package:courier_flutter/ui/preferences/courier_preferences.dart';
+
 CourierPreferences(mode: TopicMode())
 CourierPreferences(mode: ChannelsMode(channels: [
   CourierUserPreferencesChannel.push,
