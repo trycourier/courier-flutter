@@ -1,16 +1,28 @@
-# courier_flutter_sample
+# courier_flutter example
 
-Demonstrates how to use the courier_flutter plugin.
+The demo app for `courier_flutter`. It depends on the plugin from this checkout (`path: ../`), so changes to the plugin show up the next time you run it. It covers sign in, the prebuilt and custom inbox, preferences, and push.
 
-## Getting Started
+## Run it
 
-This project is a starting point for a Flutter application.
+1. From the repo root: `flutter pub get`, then `cd example && flutter pub get`
+2. From the repo root: `sh example/setup_env.sh`. It creates the gitignored config files the example imports, with placeholder values. See [CONTRIBUTING.md](../CONTRIBUTING.md) for what each one holds and how to add real Firebase config for push
+3. Start the local token server with your Courier API key. The app never holds the key; it asks this server for a JWT:
 
-A few resources to get you started if this is your first Flutter project:
+   ```bash
+   COURIER_API_KEY=<your key> python3 scripts/dev_token_server.py
+   ```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+4. From `example/`: `flutter run`, then enter a user ID on the Auth page and save
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The default token URL reaches the server from the iOS simulator and the Android emulator. For a physical device, see [Signing in to the example](../CONTRIBUTING.md#signing-in-to-the-example). The token server is for local development only. In your own app, mint tokens on your backend for the user who is signed in.
+
+## Integration tests
+
+From `example/`, on a running simulator, emulator or device:
+
+```bash
+flutter test integration_test/client_tests.dart
+flutter test integration_test/shared_tests.dart
+```
+
+They call the live Courier API with the values in `lib/env.dart` and `integration_test/test_env.dart`.
