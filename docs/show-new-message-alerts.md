@@ -23,6 +23,9 @@ On mobile, the SDK also needs native project setup before it renders: [iOS](http
 Then [authenticate the user](https://www.courier.com/docs/in-app/authenticate-users) with the same `signIn` as the inbox. On mobile, listen for new messages and show your own UI:
 
 ```dart
+import 'package:courier_flutter/courier_flutter.dart';
+import 'package:courier_flutter/models/courier_inbox_listener.dart';
+
 // No built-in toast on Flutter: listen and show your own UI
 final listener = await Courier.shared.addInboxListener(
   onMessageEvent: (message, index, feed, event) {

@@ -13,6 +13,10 @@ Source: https://www.courier.com/docs/in-app/customize-preferences
 Theme the preferences center with a light and a dark `CourierPreferencesTheme`, as in the code below.
 
 ```dart
+import 'package:courier_flutter/courier_preference_channel.dart';
+import 'package:courier_flutter/ui/preferences/courier_preferences.dart';
+import 'package:courier_flutter/ui/preferences/courier_preferences_theme.dart';
+
 CourierPreferences(
   mode: ChannelsMode(channels: CourierUserPreferencesChannel.allCases),
   lightTheme: CourierPreferencesTheme(/* ... */),
@@ -27,8 +31,13 @@ Full theme reference for each SDK: [iOS](https://www.courier.com/docs/sdk-librar
 The preferences component doesn't take render slots yet. To render preferences in your own UI, read and write topics through the preferences client. The same methods exist on every platform. The mobile SDKs use `Courier.shared.client.preferences`:
 
 ```dart
-// Await the client, available after signIn
+import 'package:courier_flutter/courier_flutter.dart';
+import 'package:courier_flutter/courier_preference_channel.dart';
+import 'package:courier_flutter/courier_preference_status.dart';
+
+// The client is null until signIn
 final client = await Courier.shared.client;
+if (client == null) return;
 
 final prefs = await client.preferences.getUserPreferences(paginationCursor: null);
 
