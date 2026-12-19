@@ -53,74 +53,40 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     
     open override func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         
-        if let fvc = window?.rootViewController as? FlutterViewController, let bm = fvc as? FlutterBinaryMessenger {
-            
-            let methodChannel = FlutterMethodChannel(name: "courier_flutter_system", binaryMessenger: bm)
-            
-            methodChannel.setMethodCallHandler({ [weak self] (call: FlutterMethodCall, result: @escaping FlutterResult) -> Void in
-                
-                switch call.method {
-                    
-                case "notifications.request_permission":
-
-                    Courier.requestNotificationPermission { status in
-                        result(status.name)
-                    }
-
-                case "notifications.get_permission_status":
-
-                    Courier.getNotificationPermissionStatus { status in
-                        result(status.name)
-                    }
-
-                case "app.open_settings":
-
-                    Courier.openSettingsForApp()
-                    result(nil)
-
-                case "notifications.get_clicked_notification":
-
-                    // Fetch the last push notification that was clicked
-                    if let self = self, let lastPush = self.lastClickedPushNotification {
-                        CourierFlutterChannel.events.channel?.invokeMethod("push.clicked", arguments: lastPush)
-                        self.lastClickedPushNotification = nil
-                    }
-
-                    result(nil)
-                    
-                case "ios.set_foreground_presentation_options":
-                    
-                    if let params = call.arguments as? Dictionary<String, Any>, let options = params["options"] as? [String] {
-                        
-                        // Clear out and add presentation optionset
-                        self?.foregroundPresentationOptions = []
-                        options.forEach { option in
-                            switch option {
-                            case "sound": self?.foregroundPresentationOptions.insert(.sound)
-                            case "badge": self?.foregroundPresentationOptions.insert(.badge)
-                            case "list": if #available(iOS 14.0, *) { self?.foregroundPresentationOptions.insert(.list) } else { self?.foregroundPresentationOptions.insert(.alert) }
-                            case "banner": if #available(iOS 14.0, *) { self?.foregroundPresentationOptions.insert(.banner) } else { self?.foregroundPresentationOptions.insert(.alert) }
-                            default: break
-                            }
-                        }
-                        
-                        result(options)
-                        return
-                        
-                    }
-                    
-                    result(nil)
-                    
-                default:
-                    
-                    result(FlutterMethodNotImplemented)
-                    
-                }
-            })
-            
-        }
-            
+        // The courier_flutter_system channel is registered by CourierPlugin, on the engine's
+        // messenger, not from this delegate's window. Apps on the UIScene lifecycle have no window
+        // here at launch. See CourierSystemMethodHandler.
         return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+        
+    }
+    
+    // MARK: System Channel
+    
+    // Called by CourierSystemMethodHandler, on the main actor
+    
+    internal func sendLastClickedPushNotification() {
+        
+        // Fetch the last push notification that was clicked
+        if let lastPush = lastClickedPushNotification {
+            CourierFlutterChannel.events.channel?.invokeMethod("push.clicked", arguments: lastPush)
+            lastClickedPushNotification = nil
+        }
+        
+    }
+    
+    internal func setForegroundPresentationOptions(_ options: [String]) {
+        
+        // Clear out and add presentation optionset
+        foregroundPresentationOptions = []
+        options.forEach { option in
+            switch option {
+            case "sound": foregroundPresentationOptions.insert(.sound)
+            case "badge": foregroundPresentationOptions.insert(.badge)
+            case "list": if #available(iOS 14.0, *) { foregroundPresentationOptions.insert(.list) } else { foregroundPresentationOptions.insert(.alert) }
+            case "banner": if #available(iOS 14.0, *) { foregroundPresentationOptions.insert(.banner) } else { foregroundPresentationOptions.insert(.alert) }
+            default: break
+            }
+        }
         
     }
     
