@@ -74,14 +74,13 @@ class _MyAppState extends State<MyApp> {
 
     try {
       final prefs = await AuthPreferences.create();
-      final apiKey = prefs.apiKey;
       final apiUrls = prefs.getApiUrls();
       final tenantId = await Courier.shared.tenantId;
 
-      final jwt = await ExampleServer.generateJwt(
-        authKey: apiKey,
+      final jwt = await ExampleServer.fetchJwt(
+        tokenUrl: prefs.tokenUrl,
         userId: currentUserId,
-        baseUrl: apiUrls.rest,
+        restUrl: apiUrls.rest,
       );
 
       await Courier.shared.signIn(
