@@ -35,9 +35,6 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     private var lastClickedPush: ClickedPush? = nil
     private var foregroundPresentationOptions: UNNotificationPresentationOptions = []
     
-    // False until the app is first on screen. A push clicked before that opened the app.
-    private var hasBecomeActive = false
-    
     // MARK: Init
     
     override init() {
@@ -50,17 +47,6 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
         app.registerForRemoteNotifications()
         notificationCenter.delegate = self
         
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(onDidBecomeActive),
-            name: UIApplication.didBecomeActiveNotification,
-            object: nil
-        )
-        
-    }
-    
-    @objc private func onDidBecomeActive() {
-        hasBecomeActive = true
     }
     
     // MARK: Events
@@ -86,7 +72,8 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
         }
         
         // Dart gives each listener a click id once, so sending the same click again is safe.
-        // It replies true when at least one more click listener got it.
+        // It replies true when a click listener got it, and then the click is dropped, so a
+        // listener added later can't act on it a second time.
         channel.invokeMethod("push.clicked", arguments: push.arguments) { [weak self] reply in
             
             // A newer click replaces this one
@@ -94,11 +81,7 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
                 return
             }
             
-            push.deliveriesLeft -= 1
-            
-            if push.deliveriesLeft == 0 {
-                self.lastClickedPush = nil
-            }
+            self.lastClickedPush = nil
             
         }
         
@@ -139,15 +122,11 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     
     open override func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         
-        // Read it now. The app can become active while the task below runs.
-        let openedApp = !hasBecomeActive
-        
         Task {
             
             await handleNotification(
                 content: response.notification.request.content,
-                event: .clicked,
-                openedApp: openedApp
+                event: .clicked
             )
             
             completionHandler()
@@ -156,7 +135,7 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
         
     }
     
-    private func handleNotification(content: UNNotificationContent, event: CourierTrackingEvent, openedApp: Bool = false) async {
+    private func handleNotification(content: UNNotificationContent, event: CourierTrackingEvent) async {
         
         let message = content.userInfo
         
@@ -181,7 +160,7 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
             
         case .clicked:
             
-            lastClickedPush = ClickedPush(payload: pushNotification, openedApp: openedApp)
+            lastClickedPush = ClickedPush(payload: pushNotification)
             
             if let channel = channel {
                 sendLastClickedPushNotification(on: channel)
@@ -217,28 +196,20 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     
 }
 
-// The last clicked push, kept until Dart confirms its listeners got it
+// The last clicked push, kept until Dart confirms a listener got it
 private final class ClickedPush {
     
     private static var lastId = 0
     
     let arguments: [AnyHashable : Any?]
     
-    // How many more times Dart can confirm a new listener got it before it's dropped.
-    // The click that opened the app gets one extra, for a screen that adds its listener later,
-    // after sign in for example. Only one, so a listener that opens a screen that adds another
-    // listener can't loop.
-    var deliveriesLeft: Int
-    
-    init(payload: [AnyHashable : Any?], openedApp: Bool) {
+    init(payload: [AnyHashable : Any?]) {
         ClickedPush.lastId += 1
         
         // Dart removes the id before it calls the listeners
         var arguments = payload
         arguments["courier_click_id"] = ClickedPush.lastId
         self.arguments = arguments
-        
-        deliveriesLeft = openedApp ? 2 : 1
     }
     
 }
