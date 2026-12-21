@@ -35,6 +35,9 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     private var lastClickedPush: ClickedPush? = nil
     private var foregroundPresentationOptions: UNNotificationPresentationOptions = []
     
+    // False until the app is first on screen. A push clicked before that opened the app.
+    private var hasBecomeActive = false
+    
     // MARK: Init
     
     override init() {
@@ -47,6 +50,17 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
         app.registerForRemoteNotifications()
         notificationCenter.delegate = self
         
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(onDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
+        
+    }
+    
+    @objc private func onDidBecomeActive() {
+        hasBecomeActive = true
     }
     
     // MARK: Events
@@ -71,30 +85,19 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
             return
         }
         
-        // It's already on its way to Dart. Send it again only if no listener takes it.
-        if push.isSending {
-            push.retryChannel = channel
-            return
-        }
-        
-        push.isSending = true
-        push.retryChannel = nil
-        
-        // Dart replies true when a click listener got the push, or with an error when one threw.
-        // Any other reply means no listener has it yet, so keep it for the next addPushListener.
-        channel.invokeMethod("push.clicked", arguments: push.payload) { [weak self] reply in
+        // Dart gives each listener a click id once, so sending the same click again is safe.
+        // It replies true when at least one more click listener got it.
+        channel.invokeMethod("push.clicked", arguments: push.arguments) { [weak self] reply in
             
             // A newer click replaces this one
-            guard let self = self, self.lastClickedPush === push else {
+            guard let self = self, self.lastClickedPush === push, reply as? Bool == true else {
                 return
             }
             
-            push.isSending = false
+            push.deliveriesLeft -= 1
             
-            if reply as? Bool == true || reply is FlutterError {
+            if push.deliveriesLeft == 0 {
                 self.lastClickedPush = nil
-            } else if let retryChannel = push.retryChannel {
-                self.sendLastClickedPushNotification(on: retryChannel)
             }
             
         }
@@ -136,11 +139,15 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     
     open override func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         
+        // Read it now. The app can become active while the task below runs.
+        let openedApp = !hasBecomeActive
+        
         Task {
             
             await handleNotification(
                 content: response.notification.request.content,
-                event: .clicked
+                event: .clicked,
+                openedApp: openedApp
             )
             
             completionHandler()
@@ -149,7 +156,7 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
         
     }
     
-    private func handleNotification(content: UNNotificationContent, event: CourierTrackingEvent) async {
+    private func handleNotification(content: UNNotificationContent, event: CourierTrackingEvent, openedApp: Bool = false) async {
         
         let message = content.userInfo
         
@@ -174,7 +181,7 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
             
         case .clicked:
             
-            lastClickedPush = ClickedPush(payload: pushNotification)
+            lastClickedPush = ClickedPush(payload: pushNotification, openedApp: openedApp)
             
             if let channel = channel {
                 sendLastClickedPushNotification(on: channel)
@@ -210,19 +217,28 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     
 }
 
-// A clicked push that no Dart listener has handled yet
+// The last clicked push, kept until Dart confirms its listeners got it
 private final class ClickedPush {
     
-    let payload: [AnyHashable : Any?]
+    private static var lastId = 0
     
-    // True until Dart replies
-    var isSending = false
+    let arguments: [AnyHashable : Any?]
     
-    // Set when Dart asks for the clicked push while it's being sent
-    var retryChannel: FlutterMethodChannel? = nil
+    // How many more times Dart can confirm a new listener got it before it's dropped.
+    // The click that opened the app gets one extra, for a screen that adds its listener later,
+    // after sign in for example. Only one, so a listener that opens a screen that adds another
+    // listener can't loop.
+    var deliveriesLeft: Int
     
-    init(payload: [AnyHashable : Any?]) {
-        self.payload = payload
+    init(payload: [AnyHashable : Any?], openedApp: Bool) {
+        ClickedPush.lastId += 1
+        
+        // Dart removes the id before it calls the listeners
+        var arguments = payload
+        arguments["courier_click_id"] = ClickedPush.lastId
+        self.arguments = arguments
+        
+        deliveriesLeft = openedApp ? 2 : 1
     }
     
 }

@@ -33,6 +33,9 @@ class Courier extends CourierChannelManager {
   // Local Values
   final Map<String, CourierAuthenticationListener> _authenticationListeners = {};
   final Map<String, CourierPushListener> _pushListeners = {};
+
+  // The last click each push listener got, by listener id
+  final Map<String, Object> _lastClickIds = {};
   final Map<String, CourierInboxListener> _inboxListeners = {};
 
   Courier._() : super(token: _token) {
@@ -51,15 +54,7 @@ class Courier extends CourierChannelManager {
 
         // --- PUSH ---
         case 'push.clicked': {
-          bool isHandled = false;
-          for (final listener in _pushListeners.values) {
-            if (listener.onPushClicked != null) {
-              isHandled = true;
-              listener.onPushClicked?.call(call.arguments);
-            }
-          }
-          // Tells iOS a listener got the click, so it isn't replayed to the next one
-          return isHandled;
+          return _onPushClicked(call.arguments);
         }
         case 'push.delivered': {
           for (final listener in _pushListeners.values) {
@@ -131,6 +126,41 @@ class Courier extends CourierChannelManager {
       }
     });
 
+  }
+
+  // Gives a click to the listeners that haven't had it yet. Returns true if there were any,
+  // which tells iOS when it can stop replaying the click. Android ignores the reply.
+  bool _onPushClicked(dynamic push) {
+
+    // iOS numbers each click, since it can send the same one more than once
+    final Object? clickId = push is Map ? push.remove('courier_click_id') : null;
+
+    bool isHandled = false;
+
+    // Loop over a copy, because a listener can add or remove listeners
+    for (final listener in _pushListeners.values.toList()) {
+      final listenerId = listener.listenerId;
+      final onPushClicked = listener.onPushClicked;
+
+      // Skip a listener that an earlier one removed
+      if (onPushClicked == null || !_pushListeners.containsKey(listenerId)) continue;
+
+      if (clickId != null) {
+        if (_lastClickIds[listenerId] == clickId) continue;
+        _lastClickIds[listenerId] = clickId;
+      }
+
+      isHandled = true;
+
+      // One listener that throws shouldn't keep the click from the others
+      try {
+        onPushClicked(push);
+      } catch (error) {
+        log('onPushClicked threw: $error');
+      }
+    }
+
+    return isHandled;
   }
 
   // Debugging
@@ -358,11 +388,13 @@ class Courier extends CourierChannelManager {
   @override
   void removePushListener({required String listenerId}) {
     _pushListeners.remove(listenerId);
+    _lastClickIds.remove(listenerId);
   }
 
   @override
   void removeAllPushListeners() {
     _pushListeners.clear();
+    _lastClickIds.clear();
   }
 
   // Inbox
