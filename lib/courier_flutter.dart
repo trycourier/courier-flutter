@@ -51,10 +51,15 @@ class Courier extends CourierChannelManager {
 
         // --- PUSH ---
         case 'push.clicked': {
+          bool isHandled = false;
           for (final listener in _pushListeners.values) {
-            listener.onPushClicked?.call(call.arguments);
+            if (listener.onPushClicked != null) {
+              isHandled = true;
+              listener.onPushClicked?.call(call.arguments);
+            }
           }
-          break;
+          // Tells iOS a listener got the click, so it isn't replayed to the next one
+          return isHandled;
         }
         case 'push.delivered': {
           for (final listener in _pushListeners.values) {

@@ -32,7 +32,7 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
             return CourierFlutterChannel.shared.channel
         }
     }
-    private var lastClickedPushNotification: [AnyHashable : Any?]? = nil
+    private var lastClickedPush: ClickedPush? = nil
     private var foregroundPresentationOptions: UNNotificationPresentationOptions = []
     
     // MARK: Init
@@ -67,9 +67,36 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     internal func sendLastClickedPushNotification(on channel: FlutterMethodChannel) {
         
         // Fetch the last push notification that was clicked
-        if let lastPush = lastClickedPushNotification {
-            channel.invokeMethod("push.clicked", arguments: lastPush)
-            lastClickedPushNotification = nil
+        guard let push = lastClickedPush else {
+            return
+        }
+        
+        // It's already on its way to Dart. Send it again only if no listener takes it.
+        if push.isSending {
+            push.retryChannel = channel
+            return
+        }
+        
+        push.isSending = true
+        push.retryChannel = nil
+        
+        // Dart replies true when a click listener got the push, or with an error when one threw.
+        // Any other reply means no listener has it yet, so keep it for the next addPushListener.
+        channel.invokeMethod("push.clicked", arguments: push.payload) { [weak self] reply in
+            
+            // A newer click replaces this one
+            guard let self = self, self.lastClickedPush === push else {
+                return
+            }
+            
+            push.isSending = false
+            
+            if reply as? Bool == true || reply is FlutterError {
+                self.lastClickedPush = nil
+            } else if let retryChannel = push.retryChannel {
+                self.sendLastClickedPushNotification(on: retryChannel)
+            }
+            
         }
         
     }
@@ -147,8 +174,11 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
             
         case .clicked:
             
-            lastClickedPushNotification = pushNotification
-            channel?.invokeMethod("push.clicked", arguments: pushNotification)
+            lastClickedPush = ClickedPush(payload: pushNotification)
+            
+            if let channel = channel {
+                sendLastClickedPushNotification(on: channel)
+            }
             
         case .delivered:
             
@@ -176,6 +206,23 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
                 await Courier.shared.client?.error(String(describing: error))
             }
         }
+    }
+    
+}
+
+// A clicked push that no Dart listener has handled yet
+private final class ClickedPush {
+    
+    let payload: [AnyHashable : Any?]
+    
+    // True until Dart replies
+    var isSending = false
+    
+    // Set when Dart asks for the clicked push while it's being sent
+    var retryChannel: FlutterMethodChannel? = nil
+    
+    init(payload: [AnyHashable : Any?]) {
+        self.payload = payload
     }
     
 }
