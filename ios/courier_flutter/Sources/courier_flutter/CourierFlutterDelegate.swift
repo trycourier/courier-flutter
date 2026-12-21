@@ -64,11 +64,11 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     
     // Called by CourierSystemMethodHandler, on the main actor
     
-    internal func sendLastClickedPushNotification() {
+    internal func sendLastClickedPushNotification(on channel: FlutterMethodChannel) {
         
         // Fetch the last push notification that was clicked
         if let lastPush = lastClickedPushNotification {
-            CourierFlutterChannel.events.channel?.invokeMethod("push.clicked", arguments: lastPush)
+            channel.invokeMethod("push.clicked", arguments: lastPush)
             lastClickedPushNotification = nil
         }
         

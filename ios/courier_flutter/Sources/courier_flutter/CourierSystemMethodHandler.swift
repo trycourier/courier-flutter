@@ -24,9 +24,21 @@ internal class CourierSystemMethodHandler: CourierFlutterMethodHandler, FlutterP
     
     static func register(with registrar: any FlutterPluginRegistrar) {
         registrar.addMethodCallDelegate(
-            CourierSystemMethodHandler(),
+            CourierSystemMethodHandler(messenger: registrar.messenger()),
             channel: CourierSystemMethodHandler.getChannel(with: registrar)
         )
+    }
+    
+    // The events channel on the engine that called. CourierFlutterChannel.events.channel looks it up
+    // from the key window, so it's nil while a window that isn't Flutter's is key.
+    private let eventsChannel: FlutterMethodChannel
+    
+    init(messenger: FlutterBinaryMessenger) {
+        eventsChannel = FlutterMethodChannel(
+            name: CourierFlutterChannel.events.rawValue,
+            binaryMessenger: messenger
+        )
+        super.init()
     }
     
     // CourierFlutterDelegate holds the clicked push and the foreground presentation options,
@@ -62,7 +74,7 @@ internal class CourierSystemMethodHandler: CourierFlutterMethodHandler, FlutterP
             case "notifications.get_clicked_notification":
                 
                 // Without CourierFlutterDelegate no click was recorded, so there's nothing to send
-                self.delegate?.sendLastClickedPushNotification()
+                self.delegate?.sendLastClickedPushNotification(on: self.eventsChannel)
                 result(nil)
             
             case "ios.set_foreground_presentation_options":
