@@ -32,7 +32,7 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
             return CourierFlutterChannel.shared.channel
         }
     }
-    private var lastClickedPushNotification: [AnyHashable : Any?]? = nil
+    private var lastClickedPush: ClickedPush? = nil
     private var foregroundPresentationOptions: UNNotificationPresentationOptions = []
     
     // MARK: Init
@@ -53,74 +53,53 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
     
     open override func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         
-        if let fvc = window?.rootViewController as? FlutterViewController, let bm = fvc as? FlutterBinaryMessenger {
+        // The courier_flutter_system channel is registered by CourierPlugin, on the engine's
+        // messenger, not from this delegate's window. Apps on the UIScene lifecycle have no window
+        // here at launch. See CourierSystemMethodHandler.
+        return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+        
+    }
+    
+    // MARK: System Channel
+    
+    // Called by CourierSystemMethodHandler, on the main actor
+    
+    internal func sendLastClickedPushNotification(on channel: FlutterMethodChannel) {
+        
+        // Fetch the last push notification that was clicked
+        guard let push = lastClickedPush else {
+            return
+        }
+        
+        // Dart gives each listener a click id once, so sending the same click again is safe.
+        // It replies true when a click listener got it, and then the click is dropped, so a
+        // listener added later can't act on it a second time.
+        channel.invokeMethod("push.clicked", arguments: push.arguments) { [weak self] reply in
             
-            let methodChannel = FlutterMethodChannel(name: "courier_flutter_system", binaryMessenger: bm)
+            // A newer click replaces this one
+            guard let self = self, self.lastClickedPush === push, reply as? Bool == true else {
+                return
+            }
             
-            methodChannel.setMethodCallHandler({ [weak self] (call: FlutterMethodCall, result: @escaping FlutterResult) -> Void in
-                
-                switch call.method {
-                    
-                case "notifications.request_permission":
-
-                    Courier.requestNotificationPermission { status in
-                        result(status.name)
-                    }
-
-                case "notifications.get_permission_status":
-
-                    Courier.getNotificationPermissionStatus { status in
-                        result(status.name)
-                    }
-
-                case "app.open_settings":
-
-                    Courier.openSettingsForApp()
-                    result(nil)
-
-                case "notifications.get_clicked_notification":
-
-                    // Fetch the last push notification that was clicked
-                    if let self = self, let lastPush = self.lastClickedPushNotification {
-                        CourierFlutterChannel.events.channel?.invokeMethod("push.clicked", arguments: lastPush)
-                        self.lastClickedPushNotification = nil
-                    }
-
-                    result(nil)
-                    
-                case "ios.set_foreground_presentation_options":
-                    
-                    if let params = call.arguments as? Dictionary<String, Any>, let options = params["options"] as? [String] {
-                        
-                        // Clear out and add presentation optionset
-                        self?.foregroundPresentationOptions = []
-                        options.forEach { option in
-                            switch option {
-                            case "sound": self?.foregroundPresentationOptions.insert(.sound)
-                            case "badge": self?.foregroundPresentationOptions.insert(.badge)
-                            case "list": if #available(iOS 14.0, *) { self?.foregroundPresentationOptions.insert(.list) } else { self?.foregroundPresentationOptions.insert(.alert) }
-                            case "banner": if #available(iOS 14.0, *) { self?.foregroundPresentationOptions.insert(.banner) } else { self?.foregroundPresentationOptions.insert(.alert) }
-                            default: break
-                            }
-                        }
-                        
-                        result(options)
-                        return
-                        
-                    }
-                    
-                    result(nil)
-                    
-                default:
-                    
-                    result(FlutterMethodNotImplemented)
-                    
-                }
-            })
+            self.lastClickedPush = nil
             
         }
-            
-        return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+        
+    }
+    
+    internal func setForegroundPresentationOptions(_ options: [String]) {
+        
+        // Clear out and add presentation optionset
+        foregroundPresentationOptions = []
+        options.forEach { option in
+            switch option {
+            case "sound": foregroundPresentationOptions.insert(.sound)
+            case "badge": foregroundPresentationOptions.insert(.badge)
+            case "list": if #available(iOS 14.0, *) { foregroundPresentationOptions.insert(.list) } else { foregroundPresentationOptions.insert(.alert) }
+            case "banner": if #available(iOS 14.0, *) { foregroundPresentationOptions.insert(.banner) } else { foregroundPresentationOptions.insert(.alert) }
+            default: break
+            }
+        }
         
     }
     
@@ -181,8 +160,11 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
             
         case .clicked:
             
-            lastClickedPushNotification = pushNotification
-            channel?.invokeMethod("push.clicked", arguments: pushNotification)
+            lastClickedPush = ClickedPush(payload: pushNotification)
+            
+            if let channel = channel {
+                sendLastClickedPushNotification(on: channel)
+            }
             
         case .delivered:
             
@@ -210,6 +192,24 @@ open class CourierFlutterDelegate: FlutterAppDelegate {
                 await Courier.shared.client?.error(String(describing: error))
             }
         }
+    }
+    
+}
+
+// The last clicked push, kept until Dart confirms a listener got it
+private final class ClickedPush {
+    
+    private static var lastId = 0
+    
+    let arguments: [AnyHashable : Any?]
+    
+    init(payload: [AnyHashable : Any?]) {
+        ClickedPush.lastId += 1
+        
+        // Dart removes the id before it calls the listeners
+        var arguments = payload
+        arguments["courier_click_id"] = ClickedPush.lastId
+        self.arguments = arguments
     }
     
 }
